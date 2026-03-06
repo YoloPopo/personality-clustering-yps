@@ -1,0 +1,328 @@
+﻿\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{parskip}
+
+\title{Personality-Based Clustering of Young People:\\
+Do Distinct Psychological Profiles Exist?}
+\author{Muhammad Zeeshan Asghar \\ \small masgar@edu.hse.ru}
+\date{March 5, 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Research Question}
+
+My research question is: can we find distinct psychological groups among young people based on their personality traits, fears, and behavioral habits? I chose this question because I was curious if people naturally fall into different ``types'' -- not to judge anyone, just to see if there is some kind of pattern in the data. Instead of predicting a specific thing, I wanted a more open approach where the algorithm just shows me what groups are there, if any.
+
+This is an unsupervised learning task. I had no labels and no predefined groups -- the algorithm has to find the structure by itself. It's quite different from something like classification where you already know what the categories are. Both can be useful, I just think it depends on what kind of question you want to answer.
+
+\section{Data and Variables}
+
+\subsection{Data Source}
+
+I used the Young People Survey dataset, which was collected in Slovakia in 2013. The full dataset has 1,010 respondents aged 15 to 30 and 150 variables covering personality, preferences, fears and habits. I selected a subset that is relevant for the research question.
+
+\subsection{Variable Selection and Description}
+
+I decided to focus on psychological traits, fears, and some behavioral patterns. I left out the health and lifestyle variables on purpose because I wanted to look at a different part of the dataset -- other students in my group were doing lifestyle stuff so I wanted something different. In total I selected 22 variables. I then removed any rows with missing values which left me with 934 respondents -- so 76 cases were dropped, that is about 7.5\% of the original. All variables are measured on a 1 to 5 Likert scale.
+
+\subsubsection{Personality Traits (10 variables)}
+
+The ten personality variables cover a range from things like organisation and ambition to more emotional things. Workaholism measures how much the person see themselves as someone who work hard (mean = 3.00, SD = 1.28) and it's probably the most spread out variable of the five main ones -- people use basically the whole scale. Empathy is about how well you understand what other people feel (mean = 3.86, SD = 1.13) and it's left-skewed, which I think is partly because of social desirability -- nobody really wants to say they are not empathic. Reliability is similar, it's about being dependable (mean = 3.85, SD = 0.93) and shows the same kind of ceiling pattern. Hypochondria, which is excessive worry about health, has mean 1.90 and SD 1.15 and is very right-skewed -- most people score 1 or 2. Self-criticism captures how much someone judges themselves harshly, with mean 3.60 and SD 1.19.
+
+The other five are Decision making, Thinking ahead, Prioritising workload, Fake and Loss of interest. When I look at them all together they seem to capture whether a person is organised and goal-oriented or more passive and disengaged. This actually turns out to be one of the biggest things that separates the clusters.
+
+\subsubsection{Phobia and Fear Variables (7 variables)}
+
+Seven variables measure specific fears: Flying, Darkness, Heights, Spiders, Snakes, Rats and Fear of public speaking. Even before doing any modelling these variables looked interesting to me because they are all positively correlated with each other, which I describe more in the EDA section. It seems like some people are just generally more scared of things and others are calm in most situations. Fear of public speaking is maybe slightly different because it also connects to social confidence and self-esteem, not just a simple fear of something physical.
+
+\subsubsection{Interest and Technology Variables (2 variables)}
+
+Internet (how much they use the internet) and PC (interest in computers) were included. They are positively correlated (r $\approx$ 0.4) which makes sense. I originally wanted to include four interest variables but Classical Music and Gaming didn't seem that directly connected to personality so I dropped them.
+
+\subsubsection{Spending Habits (3 variables)}
+
+Spending on looks, Spending on gadgets and Spending on healthy eating were added as a kind of behavioral dimension. I was curious if the personality clusters would also show different spending patterns, and it turned out they do, at least partially.
+
+\subsubsection{Demographic Variables}
+
+Age (range 15--30) and Gender were also included, but only to describe the groups after clustering, not as inputs to the algorithm.
+
+\subsection{Preprocessing}
+
+Before running any clustering I had to standardise all 22 variables using z-score scaling (mean = 0, SD = 1). This step is important because K-Means calculates Euclidean distances and without scaling variables with bigger ranges would basically take over the result. After scaling everything has the same weight.
+
+\section{Exploratory Data Analysis}
+
+\subsection{Descriptive Statistics for All 22 Variables}
+
+Table~1 gives the mean and standard deviation for all 22 variables I used (n = 934). All variables are on a 1--5 Likert scale. The full distributions are in Figures 1 and 3.
+
+\begin{table}[H]
+\centering
+\caption{Descriptive statistics for all 22 clustering variables (n = 934, Likert 1--5).}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variable} & \textbf{Mean} & \textbf{SD} & \textbf{Skew direction} \\
+\midrule
+\multicolumn{4}{l}{\textit{Personality traits (10 variables)}} \\
+Workaholism             & 3.00 & 1.28 & Symmetric \\
+Empathy                 & 3.86 & 1.13 & Left-skewed \\
+Reliability             & 3.86 & 0.93 & Left-skewed \\
+Hypochondria            & 1.90 & 1.15 & Right-skewed \\
+Self-criticism          & 3.59 & 1.19 & Slight left \\
+Decision making         & 3.19 & 1.20 & Slight right \\
+Thinking ahead          & 3.42 & 1.13 & Slight left \\
+Prioritising workload   & 2.65 & 1.22 & Slight right \\
+Fake                    & 2.12 & 1.04 & Right-skewed \\
+Loss of interest        & 2.70 & 1.35 & Slight right \\
+\midrule
+\multicolumn{4}{l}{\textit{Phobia and fear variables (7 variables)}} \\
+Flying                  & 2.04 & 1.20 & Right-skewed \\
+Darkness                & 2.23 & 1.25 & Right-skewed \\
+Heights                 & 2.60 & 1.30 & Slight right \\
+Spiders                 & 2.83 & 1.54 & Near-symmetric \\
+Snakes                  & 3.02 & 1.50 & Near-symmetric \\
+Rats                    & 2.41 & 1.40 & Right-skewed \\
+Fear of public speaking & 2.80 & 1.21 & Slight right \\
+\midrule
+\multicolumn{4}{l}{\textit{Interest and technology variables (2 variables)}} \\
+Internet                & 4.18 & 0.91 & Left-skewed \\
+PC                      & 3.14 & 1.32 & Near-symmetric \\
+\midrule
+\multicolumn{4}{l}{\textit{Spending habits (3 variables)}} \\
+Spending on looks       & 3.10 & 1.21 & Near-symmetric \\
+Spending on gadgets     & 2.86 & 1.29 & Near-symmetric \\
+Spending on healthy eating & 3.56 & 1.10 & Slight left \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Empathy (3.86) and Reliability (3.86) both have high means and are left-skewed -- people tend to score themselves high on things that sounds positive, so this is not that surprising. Hypochondria (1.90), Fake (2.12) and Flying (2.04) are on the opposite end, all right-skewed with most people scoring 1 or 2. Internet (mean 4.18, SD only 0.91) is strongly left-skewed which makes sense because basically every young person in 2013 was already online a lot. For the phobia variables, Snakes (3.02) and Spiders (2.83) got the highest means and the most symmetric distributions, the others are more skewed. All variables go from 1 to 5. Because most of these Likert items are clearly not normal, I just went with Mann-Whitney U tests for all the group comparisons -- there was no point trying to force a normal assumption.
+
+\subsection{Distributions of Key Personality Variables}
+
+Figure 1 shows histograms for five key personality variables. Hypochondria (mean = 1.90) is the most extreme -- most people score 1 and almost nobody scores 4 or 5, so worried-about-health type of personality is rare in this sample. Empathy (mean = 3.86) and Reliability (mean = 3.85) are both left-skewed, so most people gave themselves high scores on these. Workaholism (mean = 3.00) is the flattest and most symmetric of the five, people really do spread themselves across the whole scale for this one. Self-criticism (mean = 3.60) leans slightly higher but not dramatically.
+
+None of them are normally distributed, which is kind of expected for Likert data anyway. So I went with Mann-Whitney U tests for all comparisons instead of t-tests.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig1_personality_dist.png}
+\caption{Histograms for five personality variables. Hypochondria is bunched at 1, most people say they're not really a worrier about health. Empathy and Reliability are piled up on the right -- people give themselves high scores. Workaholism spreads out more evenly across the scale.}
+\end{figure}
+
+\subsection{Correlations Between Variables}
+
+Figure 2 shows the correlation matrix for all 22 variables. The most obvious thing is the phobia block -- Flying, Darkness, Heights, Spiders, Snakes, Rats and Fear of public speaking all correlate positively with each other. So if someone is scared of spiders they are also probably scared of heights and darkness and so on. I think most of them are basically measuring the same thing -- a general tendency to feel scared -- and they're not really separate independent fears. Internet and PC also correlate moderately (around 0.4) but they don't have much connection with the phobia group. The personality variables in the top-left corner have weaker correlations overall, which suggests personality traits are just more independent from each other compared to the fear variables.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig2_correlations.png}
+\caption{Correlation matrix for all 22 variables. You can clearly see the phobia block in the lower-right -- they all go together. Internet and PC are moderately correlated too. The personality block in the upper-left is much messier with no obvious tight pattern.}
+\end{figure}
+
+\subsection{Distributions of All 22 Clustering Variables}
+
+Figure 3 shows histograms for all 22 variables, with different colours for different groups (blue = personality, orange = phobia/fear, green = interest/technology, red = spending). The phobia variables are all right-skewed with means somewhere between 2.0 and 3.0, so most people report low fear but there is a smaller group who score high. Internet (mean = 4.18, SD = 0.91) is strongly left-skewed -- basically everyone in this young sample uses the internet a lot. Fake (mean = 2.12) and Prioritising workload (mean = 2.65) are both skewed right, and Empathy and Reliability are bunched at the top of the scale. Loss of interest (mean = 2.70) is also right-skewed which means persistent disengagement is actually not that common. Given how skewed most of these are, parametric tests would've been the wrong choice, so I stuck with non-parametric.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig1b_all_distributions.png}
+\caption{Histograms for all 22 variables (Likert 1--5). The colours just mark the variable groups: blue for personality, orange for fears/phobias, green for interest and technology, red for spending. Most phobia items pile up at 1 and 2. Internet is the opposite -- everyone already scored high in 2013. Personality variables are all over the place depending on the trait.}
+\end{figure}
+
+\subsection{Gender Differences in Personality}
+
+Table 2 shows Mann-Whitney U test results comparing females and males on five personality variables.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variable} & \textbf{Female mean} & \textbf{Male mean} & \textbf{p-value} \\
+\midrule
+Workaholism    & 3.07 & 2.90 & 0.066 \\
+Empathy        & 4.08 & 3.52 & $<$0.001 \\
+Reliability    & 3.89 & 3.80 & 0.331 \\
+Hypochondria   & 1.98 & 1.78 & 0.014 \\
+Self-criticism & 3.67 & 3.49 & 0.020 \\
+\bottomrule
+\end{tabular}
+\caption{Mann-Whitney U test results comparing personality traits by gender. Three out of five variables show statistically significant differences.}
+\end{table}
+
+The biggest difference is in Empathy (p $<$ 0.001): females score 4.08 compared to 3.52 for males -- that is a 0.56 gap on a five-point scale, which is actually quite large. Hypochondria (p = 0.014) and Self-criticism (p = 0.020) are also significantly higher in females. Workaholism and Reliability don't reach significance at the 5\% level. Figure 4 shows these as boxplots.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig3_gender_personality.png}
+\caption{Boxplots for personality traits by gender. The Empathy gap between females (4.08) and males (3.52) is clearly visible. Hypochondria and Self-criticism show smaller but still significant differences.}
+\end{figure}
+
+These gender differences are actually really important for interpreting the clustering results later. If males and females already score quite differently on empathy and hypochondria and the phobia variables, and then I put everyone together and cluster them on those same variables, the resulting groups might partly just be gender groups in a different form. I'll come back to this.
+
+\section{Clustering Methods}
+
+\subsection{K-Means Clustering}
+
+K-Means works by first placing $k$ centroids randomly, then assigning each person to the nearest centroid, then recalculating the centroid positions based on the new assignments, and repeating until nothing changes. The main thing I needed to decide was how many clusters to use.
+
+To decide on $k$ I ran K-Means for values from $k = 2$ all the way to $k = 10$ and recorded inertia and silhouette score at each step. The full results are in Table 3 and Figure 5.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ccc}
+\toprule
+\textbf{k} & \textbf{Inertia} & \textbf{Silhouette} \\
+\midrule
+2  & 18810 & 0.081 \\
+3  & 17929 & 0.062 \\
+4  & 17298 & 0.057 \\
+5  & 16826 & 0.052 \\
+6  & 16419 & 0.052 \\
+7  & 16118 & 0.053 \\
+8  & 15791 & 0.054 \\
+9  & 15589 & 0.051 \\
+10 & 15332 & 0.052 \\
+\bottomrule
+\end{tabular}
+\caption{Inertia and silhouette scores for K-Means from k=2 to k=10.}
+\end{table}
+
+The inertia decreases at every step but after $k=3$ the drop per extra cluster becomes quite small -- this is the elbow. All the silhouette scores are honestly quite low. The best is 0.081 at $k=2$ and from $k=4$ onward they all sit around 0.05. That's not great but I think it is just what you get with personality survey data -- people are complex and don't cluster neatly. I chose $k=3$ because the elbow there is the clearest signal and also because two groups would feel too coarse and more than three would give groups that are too small to really describe.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig4_elbow.png}
+\caption{Left: elbow curve showing inertia as k increases. The clearest bend is at k=3. Right: silhouette scores, all staying below 0.09, confirming that cluster separation is weak in this dataset.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{fig5_kmeans_pca.png}
+\caption{K-Means clusters ($k=3$) projected onto the first two principal components. PC1 explains 12.5\% and PC2 explains 9.7\% of variance. The clusters overlap substantially, consistent with the low silhouette scores.}
+\end{figure}
+
+\subsection{Hierarchical Clustering}
+
+I ran three linkage versions: Ward, Complete and Average. Figure 7 shows the three dendrograms. From what I read, Ward tends to give more compact groups than the other two because it tries to keep variance low at each step, so that one seemed the most fair to compare against K-Means.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig6_dendrograms.png}
+\caption{Dendrograms for Ward (left), Complete (centre) and Average (right) linkage. Ward produces the most compact structure and was selected for the final comparison.}
+\end{figure}
+
+Cutting the dendrogram at three clusters gives sizes of 559, 129 and 246 for the Ward solution. Compared to K-Means (308, 270, 356) this is very unbalanced. The biggest hierarchical cluster has 559 people which is 60\% of the whole sample. When 60\% of your data is in one group it is basically impossible to say something interesting about what makes each cluster different from the others.
+
+\section{Model Comparison and Selection}
+
+Table 4 shows three internal validation metrics calculated for both methods using the same $k=3$ solution.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Silhouette} $\uparrow$ & \textbf{Davies-Bouldin} $\downarrow$ & \textbf{Calinski-Harabasz} $\uparrow$ \\
+\midrule
+K-Means ($k=3$)          & 0.062 & 3.100 & 68.01 \\
+Hierarchical Ward ($k=3$) & 0.030 & 3.323 & 44.44 \\
+\bottomrule
+\end{tabular}
+\caption{Internal validation metrics for both clustering methods. Arrows indicate which direction is better.}
+\end{table}
+
+K-Means comes out better on all three. The silhouette is 0.062 compared to 0.030 for Hierarchical -- basically double, even if neither number is impressive on its own. For Davies-Bouldin K-Means gets 3.10 and Hierarchical gets 3.32, and since lower is better here K-Means wins again. Calinski-Harabasz is 68.01 vs 44.44, so K-Means wins that one too. On top of the metrics, the Adjusted Rand Index between the two methods came out at only 0.192, meaning the two algorithms actually disagree quite a lot about who is in which cluster. I think a lot of this disagreement is just because the cluster sizes are so different between the methods, but also because there is genuinely not a very strong group structure in this data.
+
+So K-Means is my final model. It wins on every metric, the group sizes aren't wildly unequal like with Hierarchical, and in Figure 6 the three groups at least sit in somewhat different areas of the PCA space. Everything from this point uses the K-Means solution.
+
+\section{Cluster Profiles}
+
+Before describing the clusters I want to repeat that the silhouette score is 0.062. That is far from anything you would call a clear group structure. A lot of respondents sit near the edges between clusters and could easily have ended up in a different group. What I describe below is the average pattern in each group -- it does not mean every person in that cluster fits the description perfectly. Think of them as tendencies in the data, not as hard categories.
+
+Figure 8 shows a heatmap of standardised mean scores for all 22 variables -- red cells are above the sample average and blue cells are below. Figure 9 has radar charts for the five main personality variables which makes it easier to compare the groups visually.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig7_cluster_heatmap.png}
+\caption{Heatmap of standardised cluster profiles. Each row is a variable, each column is a cluster. Red = above the full-sample mean, blue = below.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig8_radar.png}
+\caption{Radar plots for the three clusters on five key personality variables. Values normalised to 0--1. Cluster 1 peaks on Workaholism and Reliability, Cluster 2 is low throughout, Cluster 3 peaks on Empathy and Hypochondria.}
+\end{figure}
+
+\subsection{Cluster 1 -- The Strivers (n = 308, 33.0\% of sample)}
+
+This group is 43.8\% female with a mean age of 20.8 years. What really stands out about Cluster 1 is that they score high on all the work and organisation variables. Workaholism is 3.66 which is 0.66 above the overall mean of 3.00. Reliability is 4.28, well above the overall 3.85. Self-criticism is 3.92 vs 3.60 overall. Decision making, Thinking ahead and Prioritising workload are also all above average -- you can see this as the red block on the left side of the heatmap. Internet is higher than average too and they spend the most on healthy eating compared to the other groups.
+
+On the other hand all phobia variables are below average and Hypochondria is only 1.69, which is 0.21 below the mean of 1.90. Loss of interest is low too. So overall this is the most organised and motivated group, and also the least anxious. I named them The Strivers because the pattern reminded me of someone who really takes their studies and responsibilities seriously. The gender split at 44\% female is close to the overall sample proportion which is about 59\% female.
+
+\subsection{Cluster 2 -- The Disengaged (n = 270, 28.9\% of sample)}
+
+This cluster is 47.8\% female and has a mean age of 19.9 years so they are the youngest group by about one year, though that is not a huge difference. Basically everything about this cluster is below average. Workaholism is 2.10, which is 0.90 below the sample mean and the largest single negative deviation I found in any of the three profiles. Reliability drops to 3.26 (0.60 below) and Self-criticism to 3.06 (0.54 below). Decision making, Thinking ahead and Prioritising workload are all in the blue on the heatmap.
+
+What I found a bit surprising is that their phobia scores are also below average -- so it is not that they are anxious or stressed, they are just kind of low on everything. PC and Internet are slightly above average which is maybe the one thing they are more into. The one-year age difference might explain some of the low organisation but honestly I don't think that is the main reason. I called them The Disengaged because the combination of low workaholism, low reliability and low planning makes me think of people who are just not that engaged with responsibilities. That is not meant as a criticism, it is just the pattern in the data.
+
+\subsection{Cluster 3 -- The Anxious Empaths (n = 356, 38.1\% of sample)}
+
+This cluster has a mean age of 20.4 years and 81.7\% of the members are female. I actually had to check the number twice when I first calculated it. The other two clusters are 44\% and 48\% female -- close to the overall sample. But this one is 82\% female even though gender was never an input to the algorithm at all. It found this pattern purely from the personality and fear scores.
+
+Empathy is 4.08 (0.23 above the overall mean of 3.86), Hypochondria is 2.25 (0.35 above 1.90), and Self-criticism is 3.73 (0.13 above 3.60). All seven phobia variables are above average, some by a noticeable amount. Fear of public speaking and Loss of interest are elevated too. Spending on looks is above average while Internet, PC and Spending on gadgets are all below -- this group uses technology less than the other two.
+
+I think it kinda makes sense that these two things go together. If you are very sensitive to other peoples emotions maybe you are also more sensitive to potential threats in general. I named this group The Anxious Empaths for this reason. And the 82\% female is directly connected to the EDA findings -- females scored significantly higher on empathy (p $<$ 0.001), hypochondria (p = 0.014) and self-criticism (p = 0.020), which are exactly the variables that define this cluster most strongly. So there is a real question about whether this cluster is capturing a personality type or just capturing females in a different way, and I investigate this directly in the next section.
+
+\section{Interpretation and Discussion}
+
+\subsection{Answer to the Research Question}
+
+So yes, there seem to be some psychological group tendencies in this data, but the evidence is not very strong. The clusters do have real differences in their numbers and these are not random. But a silhouette of 0.062 is quite far from what you would see with a strong cluster structure, and an ARI of only 0.19 means if you use a different algorithm you get quite different results about who is in which group. My conclusion is that yes, there are tendencies towards different personality profiles, but the groups overlap a lot and I definitely wouldn't feel comfortable saying which group any one specific person belongs to.
+
+Cluster 3 is probably the clearest of the three. The combination of very high phobia scores, high empathy and the nearly all-female composition all point in the same direction which is why it stands out. Clusters 1 and 2 are harder to separate cleanly -- the main dimension there is just how organised and motivated someone is, and I suspect there are many people in this sample who fall somewhere in the middle between those two groups.
+
+\subsection{The Gender Pattern}
+
+The 82\% female in Cluster 3 was something I could not just accept without investigating. Getting that percentage when gender was never an input just shows that the personality and fear variables I picked are already quite closely tied to gender in this sample. This is supported by the EDA -- three of the five personality variables showed significant gender differences and the two with the biggest gaps (Empathy and Hypochondria) are exactly the ones that define Cluster 3 the most.
+
+To check if the anxious-empathic pattern is genuinely a personality dimension or just gender in disguise, I ran K-Means ($k=3$) separately for only the females ($n=559$) and separately for only the males ($n=381$). Figure 10 shows the results. Looking at the female subsample first, there's a high-phobia cluster with 34.3\% of females (Empathy = 3.97, mean phobia = 3.50). The same kind of cluster shows up in the males too, with 35.4\% of them landing there (Empathy = 3.61, mean phobia = 2.96). The silhouette values are just as low as in the combined run (female: 0.061, male: 0.060), so the structure is weak everywhere -- not just when you pool everyone together. But the main point is that about a third of each gender ends up in the high-phobia high-empathy cluster, so this isn't just something that happened because I mixed males and females together. The reason the combined cluster is 82\% female is simpler -- females just score higher on phobias overall, so more of them get pulled into it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_gender_stratified.png}
+\caption{Gender-stratified K-Means cluster profiles ($k=3$). Each panel shows standardised mean variable scores (z-score) for the three clusters found within the female (left, $n=559$) and male (right, $n=381$) subsamples. A high-phobia cluster is present in both, at 34.3\% of females and 35.4\% of males.}
+\end{figure}
+
+\section{Limitations}
+
+The low silhouette scores (0.062 for K-Means, 0.030 for Hierarchical) are the biggest limitation. I think this is mostly just what you get with personality survey data -- personality is continuous and people don't fall into clean separate groups. The cluster profiles I described are still meaningful as general tendencies but I can not be confident about any specific individual assignment.
+
+The ARI of 0.192 is also a real issue. An ARI of 0.192 basically means the two methods are barely agreeing with each other beyond what you'd get just by chance -- if you ran a different algorithm you'd probably end up with quite different groups. Some of this is because the cluster sizes are very different between K-Means and Hierarchical, but mostly I think it just reflects that there is no strong group structure in this data to begin with.
+
+Gender was the biggest confound in this analysis. Cluster 3 is 82\% female, and all the variables that define it -- Empathy, Hypochondria, phobias -- are exactly the ones that females score significantly higher on in the EDA. The within-gender analysis I did helps because it shows the same pattern in both genders separately, so the anxious-empathic profile is real and not just about gender. But If I was doing this more carefully I think I would try to find variables that measure anxiety or emotional sensitivity without already being so closely linked to gender, or somehow account for it before the clustering step.
+
+The sample is from Slovakia in 2013 and it is clearly a convenience sample of people who chose to fill in a long survey. People who do this are probably already more patient and maybe more organised or conscientious than average, so the sample is already somewhat biased. Also 2013 is over 10 years ago now and young peoples habits, especially around technology and internet, have changed a lot since then.
+
+All 22 variables are self-report on 1--5 scales which always comes with social desirability bias. The high means for Empathy (3.86) and Reliability (3.85) are probably at least partly because people like to see themselves as kind and dependable. When almost everyone scores high on something, the algorithm has less variance to work with and it becomes harder to separate people on that variable. Also, 76 cases were removed for missing data -- if the people who skipped questions tend to be more anxious or less organised, then the 934 I analysed are not fully representative of the original 1010.
+
+\section{Conclusion}
+
+To answer my research question, I compared K-Means and Hierarchical clustering on 934 young Slovak respondents. K-Means with $k=3$ did better on all three metrics I checked -- Silhouette 0.062 vs 0.030, Davies-Bouldin 3.10 vs 3.32, Calinski-Harabasz 68.01 vs 44.44. The group sizes were also way more even with K-Means (308, 270, 356) than with Hierarchical (559, 129, 246), and having roughly similar-sized groups just makes them easier to actually talk about.
+
+The three groups look quite different from each other. Strivers (n=308) are the most organised and motivated and they also score lowest on anxiety and phobias. The Disengaged (n=270) score below average on almost everything -- there is no one strong defining trait, it is more like a general lack of drive. And the Anxious Empaths (n=356) are the highest on empathy and on all the phobia variables, and they turn out to be 82\% female.
+
+The 82\% female finding in Cluster 3 was honestly the most interesting thing about this whole analysis for me. When I ran the clustering separately for each gender the anxious-empathic pattern appeared in both females (34.3\%) and males (35.4\%), so it doesn't look like it's just something that happened because I mixed the two groups together. The difference is just that females score higher on phobias in general, so when you put everyone in together that one cluster ends up pulling in a lot more females. The silhouette scores were low throughout the analysis, so all the clusters should be understood as soft regions in the data and not clean separate categories. I think the analysis does give a partial answer to the research question -- there are real tendencies toward different profiles -- but personality is complex and messy and I would not want to over-interpret these results.
+
+\end{document}
