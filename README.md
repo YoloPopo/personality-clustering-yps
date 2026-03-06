@@ -77,7 +77,7 @@ Highest on Empathy (4.08) and above average on all seven phobia variables. This 
 ```
 personality-clustering-yps/
 ├── Personality Based Clustering.ipynb   # full analysis, all steps
-├── Personality Based Clustering.pdf     # notebook exported as PDF
+├── Personality Based Clustering.pdf     # report and findings
 ├── YPS.csv                              # dataset (1010 rows, ~150 cols)
 ├── LICENSE
 ├── README.md
