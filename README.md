@@ -1,102 +1,107 @@
 # Personality-Based Clustering of Young People
 
-Exploratory unsupervised learning project using the **Young People Survey** dataset to find psychological profiles among 15–30 year olds in Slovakia.
+A clustering project using the **Young People Survey** dataset to look for psychological profiles in a sample of 15–30 year olds from Slovakia.
 
 ---
 
-## What This Project Does
+## What this is about
 
-I wanted to see if people naturally fall into distinct psychological "types" based on their personality traits, fears, and behavioral patterns — without telling the algorithm the answer in advance. This is a pure clustering problem: no labels, no predefined groups, just letting the data show structure if there is any.
+I was curious whether people naturally fall into different psychological "types" based on their personality, fears and some behavioral patterns -- without any labels or predefined groups. Just give the algorithm the data and see if it finds any structure.
 
-The analysis uses **K-Means** and **Hierarchical clustering**, compares them using three internal validation metrics, and interprets the resulting groups. There's also a follow-up investigation into a surprising gender pattern found in one of the clusters.
+I used K-Means and Hierarchical clustering, compared them on three metrics, and then tried to make sense of the groups it found. One of the results was honestly a bit surprising (the gender thing in Cluster 3), so I did an extra follow-up analysis to check if it was real or just an artifact.
 
 ---
 
 ## Dataset
 
-**Young People Survey (YPS)** — collected in Slovakia in 2013, 1,010 respondents aged 15–30, 150 variables covering personality, music preferences, hobbies, fears, spending habits, and demographics.
+**Young People Survey (YPS)** -- collected in Slovakia in 2013, 1010 respondents aged 15 to 30, around 150 variables on personality, music taste, hobbies, fears, spending and demographics.
 
 - Source: [Kaggle – Young People Survey](https://www.kaggle.com/datasets/miroslavsabo/young-people-survey)
-- This project uses a 22-variable subset (personality traits, phobias, technology interests, spending)
-- After removing rows with missing values: **n = 934**
+- I picked 22 variables for this analysis (personality traits, phobias, technology use, spending)
+- Rows with missing values were dropped -- that left **n = 934**
 
-The CSV (`YPS.csv`) is included in this repo.
+The dataset file (`YPS.csv`) is in this repo so you can run everything yourself.
 
 ---
 
-## Variables Used (22 total)
+## Variables (22 total)
 
 | Group | Variables |
 |---|---|
 | Personality (10) | Workaholism, Empathy, Reliability, Hypochondria, Self-criticism, Decision making, Thinking ahead, Prioritising workload, Fake, Loss of interest |
-| Phobias/Fear (7) | Flying, Darkness, Heights, Spiders, Snakes, Rats, Fear of public speaking |
+| Phobias / Fear (7) | Flying, Darkness, Heights, Spiders, Snakes, Rats, Fear of public speaking |
 | Technology (2) | Internet, PC |
 | Spending (3) | Spending on looks, Spending on gadgets, Spending on healthy eating |
 
-All variables are on a 1–5 Likert scale. Variables were standardized (z-score) before clustering.
+Everything is on a 1--5 Likert scale. I z-score standardised all variables before clustering so nothing dominates just because of its range.
 
 ---
 
-## Methods
+## What I did
 
-- **K-Means** — tested k=2 through k=10, selected k=3 based on elbow curve and silhouette scores
-- **Hierarchical (Ward linkage)** — three linkage methods compared (Ward, Complete, Average); Ward used for final comparison
-- **Model comparison** — Silhouette score, Davies-Bouldin index, Calinski-Harabasz index
-- **Statistical tests** — Mann-Whitney U (non-parametric) for gender comparisons
-- **Dimensionality reduction** — PCA for cluster visualization only (not used in clustering itself)
-- **Gender stratified analysis** — K-Means run separately on female and male subsamples to investigate a surprising cluster composition
+- Ran K-Means for k=2 to k=10, picked k=3 from the elbow curve + silhouette scores
+- Ran Hierarchical clustering with Ward, Complete and Average linkage -- used Ward for the final comparison
+- Compared both methods using Silhouette, Davies-Bouldin and Calinski-Harabasz scores
+- Used Mann-Whitney U tests (non-parametric) for gender group comparisons in the EDA
+- Used PCA just for visualising the clusters, not for the clustering itself
+- When Cluster 3 came out 82% female I re-ran K-Means separately on females and males to check if the pattern was real
 
 ---
 
 ## Results
 
-K-Means (k=3) outperformed Hierarchical on all three metrics and produced more balanced cluster sizes.
+K-Means (k=3) did better on all three metrics and gave much more balanced group sizes.
 
 | Method | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ |
 |---|---|---|---|
 | K-Means (k=3) | 0.062 | 3.100 | 68.01 |
 | Hierarchical Ward (k=3) | 0.030 | 3.323 | 44.44 |
 
-### The Three Clusters
+> The silhouette scores are quite low overall (below 0.09 for every k I tested). So the clusters are more like soft overlapping regions than clean separate groups -- I tried not to over-interpret them.
 
-**Cluster 1 — The Strivers (n=308, 33%):**
-High on all work/organisation variables (Workaholism 3.66, Reliability 4.28). Below average on all phobias. The most motivated and least anxious group.
+### The three groups
 
-**Cluster 2 — The Disengaged (n=270, 29%):**
-Below average on almost everything. Workaholism drops to 2.10 — the largest single deviation found in any cluster. Slightly above average on technology use. Not anxious, just generally low engagement.
+**Cluster 1 — The Strivers (n=308, 33%)**  
+High on all the work and organisation variables -- Workaholism at 3.66, Reliability at 4.28. All phobia scores are below average. The most driven and least anxious group.
 
-**Cluster 3 — The Anxious Empaths (n=356, 38%):**
-Highest on Empathy (4.08) and all seven phobia variables. 81.7% female, despite gender never being an input. This pattern is investigated in the gender stratified analysis and is linked to pre-existing gender differences in empathy and fear-related variables.
+**Cluster 2 — The Disengaged (n=270, 29%)**  
+Below average on basically everything. Workaholism is only 2.10 which is the biggest single deviation I found in any cluster profile. Slightly more into technology than the other two. Not really anxious, just kind of low on everything.
 
-> Note: Silhouette scores are low throughout (< 0.09), meaning the clusters are soft regions in the data, not clean separate groups. All profiles should be read as tendencies, not fixed categories.
-
----
-
-## Files
-
-```
-├── Personality Based Clustering.ipynb   # Main analysis notebook
-├── Personality Based Clustering.pdf     # Exported PDF of the notebook
-├── YPS.csv                              # Dataset
-├── report.tex                           # Written report (LaTeX source)
-├── fig1_personality_dist.png            # Key personality variable distributions
-├── fig1b_all_distributions.png          # All 22 variable distributions
-├── fig2_correlations.png                # Correlation matrix
-├── fig3_gender_personality.png          # Gender comparison boxplots
-├── fig4_elbow.png                       # Elbow curve + silhouette scores
-├── fig5_kmeans_pca.png                  # K-Means clusters in PCA space
-├── fig6_dendrograms.png                 # Ward, Complete and Average dendrograms
-├── fig7_cluster_heatmap.png             # Standardised cluster profiles (heatmap)
-├── fig8_radar.png                       # Radar charts for the five personality vars
-└── fig_gender_stratified.png            # Gender-stratified cluster profiles
-```
+**Cluster 3 — The Anxious Empaths (n=356, 38%)**  
+Highest on Empathy (4.08) and above average on all seven phobia variables. This group ended up being 81.7% female even though gender was never given to the algorithm. When I checked this by running the clustering separately inside each gender, the same high-phobia high-empathy cluster showed up in about 35% of females and 35% of males -- so it seems like a real pattern and not just because I mixed the two groups together.
 
 ---
 
-## Setup
+## Repo structure
+
+```
+personality-clustering-yps/
+├── Personality Based Clustering.ipynb   # full analysis, all steps
+├── Personality Based Clustering.pdf     # notebook exported as PDF
+├── YPS.csv                              # dataset (1010 rows, ~150 cols)
+├── LICENSE
+├── README.md
+└── figures/
+    ├── fig1_personality_dist.png        # histograms for 5 key personality vars
+    ├── fig1b_all_distributions.png      # histograms for all 22 variables
+    ├── fig2_correlations.png            # correlation matrix
+    ├── fig3_gender_personality.png      # boxplots, gender vs personality
+    ├── fig4_elbow.png                   # elbow curve + silhouette by k
+    ├── fig5_kmeans_pca.png              # clusters projected onto PCA space
+    ├── fig6_dendrograms.png             # Ward, Complete, Average dendrograms
+    ├── fig7_cluster_heatmap.png         # standardised cluster profiles heatmap
+    ├── fig8_radar.png                   # radar charts for personality variables
+    └── fig_gender_stratified.png        # gender-stratified cluster profiles
+```
+
+---
+
+## How to run it
+
+Install the dependencies:
 
 ```bash
-pip install pandas numpy scikit-learn matplotlib seaborn scipy scipy jupyter
+pip install pandas numpy scikit-learn matplotlib seaborn scipy jupyter
 ```
 
 Then open the notebook:
@@ -105,19 +110,23 @@ Then open the notebook:
 jupyter notebook "Personality Based Clustering.ipynb"
 ```
 
-Python 3.9+ recommended. No GPU required.
+Python 3.9 or newer should be fine. No GPU needed.
 
 ---
 
-## Key Findings
+## Main takeaways
 
-- People do show some tendency toward different psychological profiles, but the evidence is weak (silhouette < 0.1)
-- The clearest cluster is the high-empathy, high-phobia group — and it ended up 82% female without gender being an input
-- When the clustering is run separately for females and males, the same anxious-empathic pattern appears in ~35% of each gender — so it's a real personality tendency, not just a gender separation artifact
-- The two methods (K-Means and Hierarchical) only agree at ARI = 0.19, meaning there's genuinely no strong group structure in this data
-- Personality is continuous and messy, and these clusters should not be over-interpreted
+- There are some tendencies toward different personality profiles in this data, but the silhouette scores are low so the groups are not cleanly separated
+- The Anxious Empaths cluster (Cluster 3) is the clearest one -- high empathy, high phobias, and the fact that it came out 82% female without gender as an input was the most interesting thing I found
+- Running the clustering inside each gender separately confirmed the pattern exists in both -- about a third of females and a third of males end up in a high-phobia high-empathy group
+- K-Means and Hierarchical only agreed at ARI = 0.19, which basically means the two methods are barely agreeing beyond chance -- a sign there's no very strong group structure in this data to begin with
+- Personality is continuous, people don't fall into boxes, and I wouldn't use these clusters to say anything definitive about any individual person
 
 ---
+
+## License
+
+MIT
 
 ## License
 
